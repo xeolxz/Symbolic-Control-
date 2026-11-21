@@ -1,0 +1,5 @@
+N,method,status,states,inputs,T_abs,T_ctrl,peak_mem_MB,start_mem_MB,controllable_pct,iterations,cache_entries,evaluations,soundness_violations,repeats,hardware
+3,baseline_v0,ok,1000,27,1.617940299998736,0.0006853999802842736,52.25,33.28125,100.0,1,27000,27000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
+4,baseline_v0,ok,10000,81,54.22022290001041,0.01842249999754131,928.765625,33.27734375,100.0,1,810000,810000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
+3,baseline_v1_lazy,ok,1000,27,0.0,0.10295070000574924,33.67578125,33.28515625,100.0,1,0,2040,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
+4,baseline_v1_lazy,ok,10000,81,0.0,2.227568500005873,36.0625,33.3828125,100.0,1,0,42000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
