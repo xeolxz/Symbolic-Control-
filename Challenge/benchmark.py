@@ -1,8 +1,11 @@
 """Benchmark of the building-safety methods (Role E).
 
-Currently one method exists, ``"baseline_v0"`` (the ported Part 1 code, file ``baseline_v0.py``).
-When the others publish theirs, add them to ``METHODS`` (the spec calls them ``"explicit"`` and
-``"local"``); nothing else in this file has to change.
+Two methods exist: ``"baseline_v0"`` (the ported Part 1 code, ``baseline_v0.py``, box computed with
+``f(centre) -/+ D_x . half_width``) and ``"baseline_v1"`` (``baseline_v1.py``, same pipeline but the
+box is computed by evaluating the dynamics at the two corners of the cell). Both expose the same
+API, so they share one measurement function. When the others publish theirs, add them to
+``METHODS`` (the spec calls them ``"explicit"`` and ``"local"``); nothing else in this file has to
+change as long as they follow the same API, otherwise write a runner like ``run_baseline``.
 
 How it measures
     * ONE PROCESS PER RUN. Peak memory is a maximum over the whole process, so N = 5 run after
@@ -27,12 +30,14 @@ How it measures
 
 Usage::
 
-    python benchmark.py                 # N = 3, 4, 5 with 3 repeats, writes results.csv
+    python benchmark.py                 # N = 3, 4, 5 with 3 repeats, all methods, writes results.csv
     python benchmark.py 3 4 --repeats 1
-    python benchmark.py --worker 3 baseline_v0     # what a worker does (prints one JSON line)
+    python benchmark.py 3 4 --methods baseline_v1   # only some methods
+    python benchmark.py --worker 3 baseline_v1      # what a worker does (prints one JSON line)
 """
 import argparse
 import csv
+import importlib
 import json
 import os
 import platform
@@ -106,10 +111,14 @@ def limit_memory(limit_mb: int) -> None:
 # ------------------------------------------------------------------------------------------
 # Methods. Each takes N and returns the measured values; it runs INSIDE a worker process.
 # ------------------------------------------------------------------------------------------
-def run_baseline_v0(N: int) -> dict:
-    """Time the ported Part 1 pipeline: fill the abstraction (T_abs), then safety (T_ctrl)."""
+def run_baseline(module_name: str, N: int) -> dict:
+    """Time a baseline module: fill the abstraction (T_abs), then safety (T_ctrl).
+
+    ``module_name`` is imported INSIDE the worker, so a worker only ever loads the one method it
+    measures (their memory and caches never mix).
+    """
     import numpy as np
-    import baseline_v0 as b
+    b = importlib.import_module(module_name)
 
     b.set_number_of_rooms(N)
     start_mem = current_memory_mb()
@@ -152,7 +161,16 @@ def run_baseline_v0(N: int) -> dict:
     }
 
 
-METHODS = {"baseline_v0": run_baseline_v0}      # add "explicit", "local" here when they exist
+def run_baseline_v0(N: int) -> dict:
+    return run_baseline("baseline_v0", N)
+
+
+def run_baseline_v1(N: int) -> dict:
+    return run_baseline("baseline_v1", N)
+
+
+METHODS = {"baseline_v0": run_baseline_v0,
+           "baseline_v1": run_baseline_v1}      # add "explicit", "local" here when they exist
 
 
 # ------------------------------------------------------------------------------------------
@@ -273,10 +291,12 @@ if __name__ == "__main__":
     parser.add_argument("--timeout", type=int, default=600, help="seconds per run")
     parser.add_argument("--memory-cap-mb", type=int, default=4096)
     parser.add_argument("--output", default="results.csv", help="CSV file to write")
+    parser.add_argument("--methods", nargs="+", choices=list(METHODS), default=None,
+                        help="methods to measure (default: all)")
     parser.add_argument("--worker", nargs=2, metavar=("N", "METHOD"))
     arguments = parser.parse_args()
     if arguments.worker:
         worker(int(arguments.worker[0]), arguments.worker[1], arguments.memory_cap_mb)
     else:
-        run_all(arguments.Ns, arguments.repeats, timeout_s=arguments.timeout,
+        run_all(arguments.Ns, arguments.repeats, methods=arguments.methods, timeout_s=arguments.timeout,
                 memory_cap_mb=arguments.memory_cap_mb, path=arguments.output)
