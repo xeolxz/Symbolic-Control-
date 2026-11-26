@@ -1,5 +1,7 @@
-N,method,status,states,inputs,T_abs,T_ctrl,peak_mem_MB,start_mem_MB,controllable_pct,iterations,cache_entries,evaluations,soundness_violations,repeats,hardware
-3,baseline_v0,ok,1000,27,1.617940299998736,0.0006853999802842736,52.25,33.28125,100.0,1,27000,27000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
-4,baseline_v0,ok,10000,81,54.22022290001041,0.01842249999754131,928.765625,33.27734375,100.0,1,810000,810000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
-3,baseline_v1_lazy,ok,1000,27,0.0,0.10295070000574924,33.67578125,33.28515625,100.0,1,0,2040,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
-4,baseline_v1_lazy,ok,10000,81,0.0,2.227568500005873,36.0625,33.3828125,100.0,1,0,42000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.15.2, NumPy 2.5.4"
+N,method,status,states,inputs,T_abs,T_ctrl,peak_mem_MB,start_mem_MB,controllable_pct,iterations,cache_entries,soundness_violations,repeats,hardware
+3,baseline_v0,ok,1000,27,2.264578100061044,0.00101169990375638,55.16015625,31.609375,100.0,1,27000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
+4,baseline_v0,ok,10000,81,77.3192934000399,0.021944599924609065,933.2578125,31.67578125,100.0,1,810000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
+5,baseline_v0,out_of_memory,,,,,,,,,,,0,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
+3,baseline_v1,ok,1000,27,1.7467411998659372,0.0011509000323712826,55.10546875,31.5859375,100.0,1,27000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
+4,baseline_v1,ok,10000,81,70.7225120998919,0.025685900123789907,933.08984375,31.59375,100.0,1,810000,0,3,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
+5,baseline_v1,out_of_memory,,,,,,,,,,,0,"Intel64 Family 6 Model 143 Stepping 8, GenuineIntel, 32 cores, 31.2 GB RAM, Windows 11, Python 3.13.9, NumPy 2.5.5"
