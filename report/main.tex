@@ -1,0 +1,506 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black]{hyperref}
+\geometry{margin=1in}
+\graphicspath{{figures/}}
+\setcounter{tocdepth}{2}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+% Use the image when available; otherwise show a visible placeholder.
+\newcommand{\safeincludegraphics}[2][]{%
+  \IfFileExists{#2}{\includegraphics[#1]{#2}}{%
+    \IfFileExists{figures/#2}{\includegraphics[#1]{figures/#2}}{%
+    \fbox{\parbox[c][1.2cm][c]{0.3\textwidth}{\centering\footnotesize
+      Missing image: \texttt{\detokenize{#2}}}}}%
+  }%
+}
+
+\lstset{
+    language=Python,
+    basicstyle=\color{black}\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{red},
+    backgroundcolor=\color{black!5},
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=8pt,
+    frame=single,
+    breaklines=true,
+    showstringspaces=false
+}
+
+% ---------- Header ----------
+\setlength{\headheight}{49pt}
+\setlength{\headsep}{18pt}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhf{}
+\fancyhead[L]{\safeincludegraphics[width=0.13\textwidth, keepaspectratio]{um6p.png}}
+\fancyhead[R]{\safeincludegraphics[width=0.13\textwidth, keepaspectratio]{cc_logo.png}}
+\fancyfoot[L]{Computation Theory}
+\fancyfoot[R]{Symbolic Control}
+\fancyfoot[C]{Page \thepage}
+
+\begin{document}
+
+% ================================================================
+% Title page
+% ================================================================
+\thispagestyle{empty}
+\begin{center}
+  \safeincludegraphics[width=0.25\textwidth]{um6p.png}\hfill
+  \safeincludegraphics[width=0.25\textwidth]{cc_logo.png}
+
+  {\LARGE \textbf{Project Report : \\ Symbolic Control}}\\[0.6cm]
+  {\large \textbf{Module: Computation Theory}}\\[0.2cm]
+  {\large UM6P College of Computing}\\[0.8cm]
+
+  {\normalsize \textbf{Professor:} SAOUD Adnane}\quad \\[0.1cm]
+  {\normalsize \textbf{Session:} Fall 2026 \quad
+    \textbf{Program:} Computer Engineering}\\[3cm]
+
+  \rule{0.9\textwidth}{0.5pt}\\[0.5cm]
+  {\large \textbf{Members :}} \\[0.3cm]
+  \begin{tabular}{|l|l|}
+    \hline
+    \textbf{Member 1} & Abdelmoughit LABRIGUI \\ \hline
+    \textbf{Member 2} & Youssef OUAZZANI \\ \hline
+    \textbf{Member 3} & Haitam LAGHMAM \\ \hline
+    \textbf{Member 4} & Noura RIAHI EL IDRISSI \\ \hline
+    \textbf{Member 5} & Amina SIDKI \\ \hline
+    \textbf{Github Repository} & \url{https://github.com/xeolxz/Symbolic-Control-} \\ \hline
+  \end{tabular}
+  \rule{0.9\textwidth}{0.5pt}\\
+\end{center}
+
+\clearpage
+\pagestyle{fancy}
+\tableofcontents
+\clearpage
+
+% ================================================================
+\section{Mobile Robot: Reachability Control}
+\label{sec:robot}
+% ================================================================
+
+The robot is a unicycle with state $x=(x_1,x_2,x_3)$: its position in $[0,10]^2$ and its heading in $[-\pi,\pi]$. It has $15$ symbolic commands ($3$ linear speeds $\times$ $5$ turning speeds) and a disturbance bounded by $0.05$. The mission is to visit $R_1$ or $R_2$, then reach $R_3$, while avoiding $R_4$.
+\\
+The controller is synthesised from an abstraction: the state space is split into a grid of $N_{x_1}\times N_{x_2}\times N_{x_3}$ cells (the symbolic states), and the transition function $g(\zeta,\sigma)$ gives the cells reachable from cell $\zeta$ under command $\sigma$. This abstraction is combined with the specification automaton, and a fixed-point reachability algorithm computes the winning set.
+
+% ----------------------------------------------------------------
+\subsection{Representing the Abstraction}
+\label{sec:representation}
+% Contribution: Haitam LAGHMAM
+
+\subsubsection{First approach: states as tuples}
+
+A symbolic state is a tuple $(i,j,k)$ of cell indices, and the partition is a 3D NumPy array of type \texttt{object} holding one tuple per cell.
+
+\subsubsection{Second approach: states as integers}
+
+Each cell is written as one integer. Let $N=N_{x_1}N_{x_2}N_{x_3}$ and $C=\{0,\dots,N_{x_1}-1\}\times\{0,\dots,N_{x_2}-1\}\times\{0,\dots,N_{x_3}-1\}$:
+\begin{align*}
+\varphi(i,j,k) &= i + j\,N_{x_1} + k\,N_{x_1}N_{x_2},\\
+\psi(n) &= \Bigl( n \bmod N_{x_1},\; \bigl\lfloor n/N_{x_1} \bigr\rfloor \bmod N_{x_2},\; \bigl\lfloor n/(N_{x_1}N_{x_2}) \bigr\rfloor \Bigr).
+\end{align*}
+
+\begin{proposition}
+\label{prop:bijection}
+$\varphi$ is a bijection from $C$ onto $\{0,\dots,N-1\}$, and $\psi=\varphi^{-1}$.
+\end{proposition}
+
+\begin{proof}
+
+\emph{Range.} $\varphi(i,j,k)\ge0$, and
+$\varphi(i,j,k) \le (N_{x_1}-1) + (N_{x_2}-1)N_{x_1} + (N_{x_3}-1)N_{x_1}N_{x_2} = N-1$.
+\\
+\emph{Injectivity.} Let $n=\varphi(i,j,k)$. Since $n = i + N_{x_1}(j+kN_{x_2})$ with $0\le i<N_{x_1}$, Euclidean division gives $n \bmod N_{x_1}=i$ and $\lfloor n/N_{x_1}\rfloor = j+kN_{x_2}$; as $0\le j<N_{x_2}$, $(j+kN_{x_2}) \bmod N_{x_2}=j$. Since $n=(i+jN_{x_1})+kN_{x_1}N_{x_2}$ with $0\le i+jN_{x_1}\le N_{x_1}N_{x_2}-1$, $\lfloor n/(N_{x_1}N_{x_2})\rfloor=k$. So $\psi(\varphi(i,j,k))=(i,j,k)$ and $\varphi$ is injective.
+\\
+\emph{Surjectivity.} $C$ and $\{0,\dots,N-1\}$ both have $N$ elements, so the injective map $\varphi$ is also surjective.
+\end{proof}
+
+\subsubsection{Comparison}
+
+Both abstractions were run on a $40\times40\times30$ grid, in the same notebook and on the same machine. Figure~\ref{fig:bench} and Table~\ref{tab:cmp} give the results.
+
+\begin{figure}[H]
+\centering
+\safeincludegraphics[width=\textwidth]{benchmark.png}
+\caption{Integer (blue) vs list (orange) abstraction on $40\times40\times30$. Top: time; bottom: memory; lower is better.}
+\label{fig:bench}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Measure & Integer & List & List / integer \\
+\midrule
+Build the abstraction & $33.9$ s & $28.3$ s & $0.83\times$ \\
+Controller synthesis & $85.1$ s & $101.8$ s & $1.20\times$ \\
+Partition & $375$ KiB & $3.3$ MiB & $9.00\times$ \\
+Transition table & $1.2$ GiB & $1.6$ GiB & $1.30\times$ \\
+Winning set + layers & $14.7$ MiB & $17.6$ MiB & $1.20\times$ \\
+Peak during controller synthesis & $20.5$ MiB & $22.4$ MiB & $1.09\times$ \\
+\midrule
+\texttt{build\_partition} (one call) & $113.9~\mu$s & $5.0$ ms & $43.98\times$ \\
+\texttt{transition\_function} (one call, no cache) & $31.0~\mu$s & $27.4~\mu$s & $0.88\times$ \\
+\bottomrule
+\end{tabular}
+\caption{Integer vs list abstraction on $40\times40\times30$.}
+\label{tab:cmp}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Memory.} The integer encoding uses less memory in every structure: $9\times$ less for the partition and $1.3\times$ less for the transition table, the largest structure. A Python integer takes $28$ bytes, a tuple of three indices $64$ bytes, and every successor set, product state and winning-set entry holds one.
+  \item \textbf{Controller synthesis.} It is $1.2\times$ faster with integers, most likely because it hashes and compares millions of product states, which is cheaper for an integer than for a tuple.
+  \item \textbf{Building the abstraction.} It is $1.2\times$ faster with tuples: the integer version must decode $n$ back into $(i,j,k)$ with $\psi$ to compute each cell's bounds.
+\end{itemize}
+
+\paragraph{Conclusion.} The two representations give the same controller. The integer encoding is the better choice: memory is what limits the grid size, the list version needs $1.3\times$ more of it, and the time gap grows with the grid ($1.20\times$ on $40\times40\times30$, $1.54\times$ on $60\times60\times30$).
+
+% ----------------------------------------------------------------
+\subsection{Extension: Robust Local Optimal Choice}
+\label{sec:local-optimal}
+% ----------------------------------------------------------------
+
+\subsubsection{Motivation}
+
+The reachability algorithm returns, for every winning product state $(\zeta,q)$, a whole \emph{set} of admissible commands $C(\zeta,q)$. Any of them keeps the robot inside the winning set, but they are not equally good: some bring the robot closer to the goal than others. In the baseline simulations a command was simply drawn at random from this set. The extension studied here replaces that random draw by a \emph{local optimal choice}: at each step, pick the command that is best in the worst case.
+
+\subsubsection{Layer ranks and cost}
+
+Because of disturbances, a command $\sigma$ applied in $(\zeta,q)$ can lead to several successors $\mathrm{Succ}((\zeta,q),\sigma)$, each with its own layer $k(s')$. We cannot choose which successor we land in, so we judge each command by its \emph{worst} successor, and keep the command whose worst successor is the best:
+\begin{equation}
+  \sigma^{*} \in \arg\min_{\sigma \in C(\zeta,q)}\;
+  \max_{s' \in \mathrm{Succ}((\zeta,q),\sigma)} k(s').
+  \label{eq:local-optimal}
+\end{equation}
+
+\subsubsection{Simulation results}
+
+\paragraph{Layer descent.} Figure~\ref{fig:layer-descent} shows 30 runs from random winning start states (starting layers between 15 and 38). For a fair comparison, each start uses the same random seed for both controllers, so both face the same disturbances. In every run the layer decreases at every step, and every run ends well below the worst-case line (dashed), which allows one step per layer.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics[width=\textwidth]{layer_descent.png}
+  \caption{Layer of the robot at each step for 30 random starts, layered controller (left) and local optimal choice (right), with the same disturbances. Dashed line: worst-case bound, the layer drops by exactly one per step.}
+  \label{fig:layer-descent}
+\end{figure}
+
+\paragraph{Repeated runs from one start.} Figure~\ref{fig:fifty-runs} shows 50 runs of each controller from $x_0 = (0.5,\,4.5,\,0)$, a state in layer 37. Table~\ref{tab:local-optimal} summarises the simulations.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics[width=\textwidth]{fifty_runs.png}
+  \caption{Layer over time for 50 runs from $x_0 = (0.5, 4.5, 0)$, layered controller (left) and local optimal choice (right).}
+  \label{fig:fifty-runs}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    & Layered controller & Local optimal choice \\
+    \midrule
+    Mean number of steps, 50 runs from $x_0$ (bound: 37)   & 21.5  & 21.0  \\
+    Single path from $x_0$: steps                          & 22    & 20    \\
+    Single path from $x_0$: length in the $(x_1,x_2)$ plane & 18.61 & 16.53 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Summary of the simulations.}
+  \label{tab:local-optimal}
+\end{table}
+
+\subsubsection{Discussion}
+
+Both controllers guarantee progress: all 50 simulated missions were completed. On average, the robot reaches the target in about 21 steps, against a worst-case bound of 37 steps, and the layer decreases at every step whatever the disturbances. This does not mean that the paths are the shortest possible, which motivates exploring a shortest-path approach to improve the robot's navigation.
+
+% ================================================================
+\section{Temperature Regulation: Safety Control}
+\label{sec:thermostat}
+% ================================================================
+
+While the mobile robot demonstrates symbolic control on a reachability specification, the temperature regulation system tests its scalability on higher-dimensional systems under a safety specification.
+
+% ----------------------------------------------------------------
+\subsection{From Mobile Robot to Thermostat Control}
+\label{sec:thermostat-baseline}
+% Contribution: Youssef OUAZZANI
+% ----------------------------------------------------------------
+
+\subsubsection{System dynamics and abstraction}
+
+We consider a circular building of $N$ rooms, where each room exchanges heat with its two immediate neighbours, the environment, and its own heater. The discrete-time dynamics are
+\begin{align}
+T_i(t+1) ={}& T_i(t)
++\alpha(T_{i-1}(t)+T_{i+1}(t)-2T_i(t))
+\nonumber\\
+&+\beta(T_e-T_i(t))
++\gamma(T_h-T_i(t))u_i(t),
+\end{align}
+with cyclic indexing $T_0=T_N$ and $T_{N+1}=T_1$.
+\\
+The objective is to keep every room within $X_{\mathrm{safe}}=[17,22]^N$ indefinitely. Each temperature dimension is discretised into ten cells of width $0.5^\circ$C, and each heater admits three commands $u_i\in\{0,0.3,0.6\}$. The symbolic abstraction therefore contains
+\[
+\underbrace{10^N}_{\text{States}}
+\times
+\underbrace{3^N}_{\text{Commands}}
+=
+\underbrace{30^N}_{\text{State-command pairs}}.
+\]
+Each additional room multiplies the number of pairs by thirty: the curse of dimensionality.
+
+\subsubsection{From reachability to safety}
+
+Unlike reachability synthesis, which expands the winning set from the accepting states, safety synthesis progressively removes the states from which safety cannot be guaranteed:
+\[
+\begin{array}{ll}
+\text{Reachability:} & R_{k+1}=R_k\cup\operatorname{Pre}(R_k),\\[4pt]
+\text{Safety:} & R_{k+1}=R_k\cap\operatorname{Pre}(R_k).
+\end{array}
+\]
+For the thermostat, the predecessor operator is
+$\operatorname{Pre}(R)=\{s\in\Xi\mid\exists \sigma\in\Sigma,\;\varnothing\neq g(s,\sigma)\subseteq R\}$.
+Starting from $R_0=\Xi$, the algorithm terminates at the greatest controlled invariant subset $R^*$. Every state in $R^*$ admits a command whose successors remain in $R^*$, which guarantees indefinite safety under a sound abstraction. No specification automaton or product system is required.
+
+\subsubsection{Baseline results}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Metric} & $\mathbf{N=3}$ & $\mathbf{N=4}$ & $\mathbf{N=5}$\\
+\hline
+State-command pairs & 27,000 & 810,000 & 24,300,000$^*$\\
+Abstraction time (s) & 2.265 & 77.319 & --\\
+Synthesis time (s) & 0.00101 & 0.02194 & --\\
+Peak memory (MB) & 55.16 & 933.26 & --\\
+Controllable states & 100\% & 100\% & --\\
+Status & Success & Success & OOM\\
+\hline
+\end{tabular}
+\caption{Baseline performance. $^*$Theoretical count; OOM: out of memory.}
+\label{tab:thermostat_baseline}
+\end{table}
+
+Both successful configurations converged after one safety iteration, with no reported soundness violations across three repetitions per configuration.
+
+\subsubsection{Discussion}
+
+The results highlight the computational limits of explicit symbolic abstraction. Adding a single room multiplies the abstraction time by $34.1$ and the peak memory by $16.9$, and the five-room configuration runs out of memory.
+\\
+Building the abstraction accounts for over $99.9\%$ of the combined abstraction and synthesis time. Since both successful configurations converge after a single safety iteration, optimising the synthesis algorithm would bring negligible improvement here.
+\\
+The natural direction is therefore to speed up the computation of symbolic transitions. The baseline relies on Jacobian-based bounds to over-approximate reachable sets, but the thermal dynamics have a property that can be exploited: monotonicity with respect to the state variables.
+
+% ----------------------------------------------------------------
+\subsection{Monotonicity-Based Reachable Boxes}
+\label{sec:monotonicity-v1}
+% Contribution: Amina SIDKI
+% ----------------------------------------------------------------
+
+\subsubsection{Monotonicity of the thermal dynamics}
+
+For a building of $N$ rooms with temperature state $T = (T_1,\dots,T_N)$ and control input $u = (u_1,\dots,u_N) \in U^N$ with $U = \{0, 0.3, 0.6\}$, the discrete-time dynamics $f(T,u)$ are affine in $T$:
+\begin{equation}
+  f(T', u) - f(T, u) = A(u)(T' - T),
+  \label{eq:affine-monotone}
+\end{equation}
+where the Jacobian matrix $A(u)$ has off-diagonal entries equal to $\alpha = 0.45$ for adjacent rooms or $0$ otherwise, and diagonal entries $A_{ii}(u_i) = 0.055 - 0.09\,u_i$. Because $A(u)$ does not depend on $T$, \eqref{eq:affine-monotone} holds globally. Write $T \le T'$ when $T_i \le T'_i$ for every room $i$.
+
+\begin{theorem}
+The dynamics $f$ are monotone if and only if $A_{ij}(u) \ge 0$ for all indices $i, j$ and all commands $u \in U^N$. For $U = \{0, 0.3, 0.6\}$, $f$ is monotone.
+\end{theorem}
+
+\begin{proof}
+By \eqref{eq:affine-monotone}, $f(T',u) - f(T,u) = A(u)(T'-T)$. If all entries of $A(u)$ are non-negative and $T \le T'$, then $T'-T$ has non-negative entries, so $A(u)(T'-T) \ge 0$ and $f(T,u) \le f(T',u)$. Conversely, if some entry $A_{ij}(u) < 0$, setting $T' = T + e_j$ gives $(f(T',u) - f(T,u))_i = A_{ij}(u) < 0$, so monotonicity fails.
+
+In our model, off-diagonal entries are $\alpha = 0.45 > 0$ or $0$, while diagonal entries satisfy $0.055 - 0.09\,u_i \ge 0$ when $u_i \le \frac{11}{18} \approx 0.611$. Because $\max U = 0.6 < 0.611$, the diagonal values for $u_i \in \{0, 0.3, 0.6\}$ are $0.055$, $0.028$ and $0.001$, all positive. Hence $f$ is monotone on $U^N$.
+\end{proof}
+
+\begin{remark}
+At $u_i = 0.6$, the diagonal margin is only $0.001$. If $U$ is later expanded to commands above $11/18$, monotonicity no longer holds and this optimisation must not be used.
+\end{remark}
+
+\subsubsection{Corner evaluation and complexity}
+
+In the baseline (\textbf{v0}), a cell $B = [c - h, c + h]$ with centre $c$ and half-width $h$ is over-approximated under command $u$ using $|A(u)|h$ around $f(c,u)$. With monotonicity, the extreme next states over $T \in B$ occur directly at the lower and upper corners $c - h$ and $c + h$.
+
+\begin{theorem}
+If $f$ is monotone, then for any box $B = [c - h, c + h]$ and command $u$, the tightest bounding box containing $\{f(T, u) : T \in B\}$ is
+\begin{equation}
+  \bigl[\, f(c - h, u),\; f(c + h, u) \,\bigr],
+  \label{eq:v1-corners}
+\end{equation}
+which matches the baseline bound built from $|A(u)|h$ because $A(u) \ge 0$ gives $|A(u)| = A(u)$.
+\end{theorem}
+
+\begin{proof}
+For any $T \in B$, we have $c - h \le T \le c + h$, so monotonicity gives $f(c-h,u) \le f(T,u) \le f(c+h,u)$. Both corner vectors belong to $B$, so both endpoints are attained and no smaller box encloses all successors. Since $A(u) \ge 0$, \eqref{eq:affine-monotone} matches the baseline bound without forming $|A(u)|$.
+\end{proof}
+
+\paragraph{Complexity and impact.} Evaluating $f$ once costs $O(N)$ across $N$ rooms. Over all $30^N$ state--command pairs, Table~\ref{tab:v1-complexity} compares the two variants.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+  \toprule
+  \textbf{Variant} & \textbf{Per pair} & \textbf{Total ($30^N$ pairs)} \\
+  \midrule
+  Baseline (v0) & $O(N^2)$ & $O(N^2 \cdot 30^N)$ \\
+  Monotonicity (v1) & $O(N)$ & $O(N \cdot 30^N)$ \\
+  \bottomrule
+\end{tabular}
+\caption{Per-pair and total abstraction complexity for v0 vs.\ v1.}
+\label{tab:v1-complexity}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Scalable Synthesis with a Local Certificate}
+\label{sec:local-certificate}
+% Contribution: Haitam LAGHMAM
+% ----------------------------------------------------------------
+
+Section 2.1 showed that building the abstraction dominates the cost, and Section 2.2 made each transition cheaper. This section measures that gain, shows why it cannot remove the factor $30^N$, and then exploits the local structure of the dynamics to obtain a controller whose synthesis cost does not depend on N.
+
+\subsubsection{What v1 changes in the benchmark}
+
+Table~\ref{tab:v0v1} adds the measurements of v1 to the baseline results. Each run uses a fresh process, and the values are medians over $3$ repeats on the same machine (Intel x86-64, 32 logical cores, 31.2~GB of RAM, Windows~11, Python~3.13).
+
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{$N=3$} & \multicolumn{2}{c}{$N=4$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & v0 & v1 & v0 & v1 \\
+\midrule
+$T_{\mathrm{abs}}$ (s) & 2.265 & 1.747 & 77.319 & 70.723 \\
+$T_{\mathrm{ctrl}}$ (s) & 0.0010 & 0.0012 & 0.0219 & 0.0257 \\
+Peak memory (MB) & 55.2 & 55.1 & 933.3 & 933.1 \\
+\bottomrule
+\end{tabular}
+\caption{Baseline (v0) and monotonicity (v1). Both run out of memory at $N=5$. Both find $100\%$ of the states controllable after one iteration.}
+\label{tab:v0v1}
+\end{table}
+
+v1 saves $23\%$ of $T_{\mathrm{abs}}$ at $N=3$ but only $9\%$ at $N=4$, and it saves no memory. The gain does not grow with $N$, because the matrix product was never the dominant cost. Most of the ${\approx}60\,\mu$s per pair is Python overhead and building the set of up to $2^N$ successor cells. The memory is the stored table itself, with one entry per pair. A faster transition cannot remove the factor $30^N$. Only computing fewer transitions can.
+
+The table also shows that the fixed point always stops after one iteration. No cell is ever removed, and $\mathrm{Pre}$ only needs \emph{one} safe command per cell. Most of the $30^N$ stored transitions are never read. The question the synthesis really answers is therefore much smaller:
+\begin{center}
+\emph{Does every cell have a command whose reachable box stays inside $[17,22]^N$?}
+\end{center}
+
+\subsubsection{Locality and independence}
+
+Two properties of the dynamics make this question small.
+\\
+\textbf{Locality.} The next temperature of room $i$ depends only on $T_{i-1}$, $T_i$, $T_{i+1}$ and on its own command $u_i$. The other $N-3$ rooms do not appear.
+\\
+\textbf{Independence.} As in Section~\ref{sec:monotonicity-v1}, a cell is the box $[c-h,\,c+h]$, where $c$ is its centre and $h=(0.25,\dots,0.25)$ its half-width. By monotonicity, its reachable box under $u$ is $[f(c-h,u),\,f(c+h,u)]$. The $i$-th side of this box only involves the cells of rooms $i-1$, $i$, $i+1$ and the command $u_i$. The box lies in $[17,22]^N$ if and only if each of its $N$ sides lies in $[17,22]$, and each of these $N$ conditions involves a single command $u_i$. So the question ``is this joint command $u$ safe?'' splits into $N$ separate questions ``is $u_i$ safe for room $i$?''. The rooms can choose their commands separately, and the $3^N$ joint commands never need to be enumerated. A search over $3^N$ commands becomes $N$ searches over $3$ values.
+
+\subsubsection{The local table and the certificate}
+
+Write $k_i\in\{0,\dots,9\}$ for the cell index of room $i$. A neighbourhood is a triple $(p,q,s)$ of cell indices, so there are $10^3=1\,000$ of them. Write $\underline T_p$ and $\overline T_p$ for the lower and upper bounds of cell $p$, and $\phi(T_-,T_0,T_+,u)=T_0+\alpha(T_-+T_+-2T_0)+\beta(T_e-T_0)+\gamma(T_h-T_0)u$ for the update of one room. For each triple we store the set of safe heater values
+\[
+  \Pi(p,q,s)=\bigl\{\,u\in\{0,0.3,0.6\}\ \bigm|\ \phi(\underline T_p,\underline T_q,\underline T_s,u)\ge17\ \text{ and }\ \phi(\overline T_p,\overline T_q,\overline T_s,u)\le22\,\bigr\}.
+\]
+This takes $1\,000\times3=3\,000$ checks. All rooms obey the same law, so one table serves every room, whatever $N$ is.
+
+\begin{proposition}
+\label{prop:certificate}
+$\Pi(p,q,s)\neq\varnothing$ for all $1\,000$ triples. Hence, for every $N\ge3$, every cell has a safe command, $\mathrm{Pre}(\Xi)=\Xi$, the safety fixed point stops after one iteration, and $100\%$ of the $10^N$ states are controllable. The controller
+\[
+  u_i=\pi(k_{i-1},k_i,k_{i+1})\in\Pi(k_{i-1},k_i,k_{i+1}),\qquad i=1,\dots,N,
+\]
+keeps the temperatures in $[17,22]^N$ forever.
+\end{proposition}
+\begin{proof}
+The table is checked exhaustively, and no entry is empty. The following argument gives the same result by hand. Let $m_-,m_0,m_+\in\{17.25,17.75,\dots,21.75\}$ be the centres of the three cells. The interval of the room is $y(u)\pm\rho(u)$, where $y(u)=\phi(m_-,m_0,m_+,u)$ and $\rho(u)=0.25(1-\beta-\gamma u)\le0.23875$. So the room is safe whenever $y(u)\in W=[17.23875,\,21.76125]$. Three bounds hold:
+(a) $y(0)\le0.955\cdot21.75-0.045=20.726$, so heaters off are never too hot;
+(b) $y(0.6)\ge0.901\cdot17.25+2.655=18.197$, so full heating is never too cold;
+(c) $y$ is affine in $u$, with steps $0.027(50-m_0)\le0.884$, shorter than $W$.
+Take the smallest $u$ with $y(u)\ge17.23875$, which exists by (b). If $u=0$, then $y(u)\in W$ by (a). Otherwise the previous value was below $W$, and by (c) $y(u)<17.24+0.89<21.76$. In both cases $y(u)\in W$. By independence, the $N$ room choices together form a safe command for the cell, so every cell is in $\mathrm{Pre}(\Xi)$. Invariance follows because every successor cell is again a cell of $\Xi$.
+\end{proof}
+
+\textbf{Maximal safety.} The table gives more than one safe command: it gives all of them. Let $C(k)$ be the set of commands that the safety controller of the global abstraction allows in cell $k$, that is, the commands $u$ with $\varnothing\neq g(k,u)\subseteq R^*$.
+
+\begin{proposition}[Maximal safety]
+For every $N\ge3$ and every cell $k=(k_1,\dots,k_N)$,
+\[
+  C(k)=\Pi(k_N,k_1,k_2)\times\Pi(k_1,k_2,k_3)\times\dots\times\Pi(k_{N-1},k_N,k_1).
+\]
+Hence the local controller that returns this product set is the maximal safety controller of the abstraction. Its domain is all of $\Xi$, the largest possible, and in every cell it allows every command that the abstraction can certify, and no other.
+\end{proposition}
+\begin{proof}
+By Proposition~\ref{prop:certificate}, $R^*=\Xi$. A successor set $g(k,u)$ only contains cells of $\Xi$, so $g(k,u)\subseteq R^*$ always holds, and $u\in C(k)$ if and only if $g(k,u)\neq\varnothing$. By construction of $g$, this holds if and only if the reachable box $[f(c-h,u),f(c+h,u)]$ lies in $[17,22]^N$. By independence, this holds if and only if, for every room $i$, $\phi(\underline T_{k_{i-1}},\underline T_{k_i},\underline T_{k_{i+1}},u_i)\ge17$ and $\phi(\overline T_{k_{i-1}},\overline T_{k_i},\overline T_{k_{i+1}},u_i)\le22$, that is, $u_i\in\Pi(k_{i-1},k_i,k_{i+1})$. This is membership in the product.
+\end{proof}
+
+So the local method loses nothing compared with v0 and v1. It has the same controllable set and the same commands in every cell. The difference is that the global controller stores these commands explicitly, while the local one stores them as $N$ small sets, whose product can contain up to $3^N$ commands. Any selection rule $\pi$ (the first value, the last value, a random one, or a cost criterion) is therefore safe. Maximality is relative to the abstraction: a command rejected because its box touches the boundary could still be safe for the concrete system. A sampled cross-check against the explicit successor box, on $2\,000$ random cells for each of $N=3,4,5$, found no violation.
+
+\subsubsection{Complexity and results}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & Global abstraction (v0/v1) & Local certificate \\
+\midrule
+Offline cost & $O(N\cdot30^N)$ time and memory & $3\,000$ checks, independent of $N$ \\
+Measured offline time & 71--77~s at $N=4$; OOM at $N=5$ & 4--25~ms (table), ${\approx}60\,\mu$s (check) \\
+Memory of the result & 933~MB at $N=4$ & $1\,000$ table entries \\
+Online cost per step & one controller query & $N$ lookups, $O(N)$ \\
+Controllable states & $100\%$, measured for $N\le4$ & $100\%$ for every $N\ge3$, proved \\
+\bottomrule
+\end{tabular}
+\caption{Global versus local approach.}
+\label{tab:local}
+\end{table}
+
+The trade-off is visible in Table~\ref{tab:local}. The global approach pays an exponential price offline, and the local approach pays a linear price online. Since the table does not depend on $N$, its measured times across $N$ differ only by noise. The only cost that grows with $N$ is the controller step. We checked it in closed loop for $N=10^6$, $10^7$ and $10^8$ rooms, with random initial temperatures and a random choice inside $\Pi$. One step took $0.79$~s, $7.37$~s and $92.4$~s respectively, which is linear in $N$. All temperatures stayed in $[17,22]$. These runs are one step long and serve only as an implementation check. The guarantee for all time comes from Proposition~\ref{prop:certificate}.
+
+\subsubsection{Relation to the literature}
+
+This decomposition is an instance of contract-based design. Prof.~Saoud, Girard and Fribourg~\cite{saoud2021} treat the same circular building, with the same parameters, in continuous time. They give each room an assume-guarantee contract: if the neighbours stay in their safe range, the room keeps its own temperature in range. When each room measures its two neighbours (their \emph{partially decentralized} case), the local syntheses control $98\%$ of the states in $40$~s for $4$ rooms, against $99\%$ in $15\,000$~s for the centralized synthesis. Without information on the neighbours, they control $0\%$. Our setting is simpler: discrete time, the same range $[17,22]$ for every room, and no behaviour between sampling instants. This is why a single table of $3\,000$ checks reaches $100\%$ for every $N$.
+
+\subsubsection{Limits and conclusion}
+
+The certificate relies on the structure of this problem: nearest-neighbour coupling, a stay-inside specification, and a non-empty $\Pi$ for every triple. If a single triple had no safe value, the certificate would fail without telling which cells are controllable. A global or contract-based synthesis would then be needed. It also never builds the $10^N$-state abstraction, so ``percentage of controllable states'' is a proved value, not a counted one. Within the fixed rules of the challenge (the model, the safe set, $n_d=10$ and $n_u=3$), it gives a controller certified for every $N\ge3$. Its offline cost does not depend on $N$, and each step costs $O(N)$.
+
+\begin{thebibliography}{1}
+\addcontentsline{toc}{section}{References}
+\bibitem{saoud2021}
+A.~Saoud, A.~Girard and L.~Fribourg,
+``Contract-based design of symbolic controllers for safety in distributed multiperiodic sampled-data systems,''
+\emph{IEEE Transactions on Automatic Control}, vol.~66, no.~3, pp.~1055--1070, 2021.
+\end{thebibliography}
+
+\begin{center}
+    \rule{0.6\textwidth}{0.5pt}\\[0.5cm]
+    {\large \textbf{End of Report}}\\[0.2cm]
+    \rule{0.6\textwidth}{0.5pt}
+\end{center}
+\end{document}
+
